@@ -6,8 +6,8 @@ Python 3.12，只用 `fastapi` / `uvicorn` / `httpx`，测试用 `pytest`。
 ## 跑起来
 
 ```bash
-make setup      # uv venv --python 3.12 + 装依赖
-make rebuild    # 重建清洗表与检索索引
+make setup      # 建 3.12 虚拟环境并装依赖（有 uv 用 uv，没有用 venv+pip）
+make rebuild    # 重建清洗表（var/clean.db）与检索索引（var/index.json）
 make run        # 起服务，默认 http://127.0.0.1:8000
 make test       # 跑测试
 ```
