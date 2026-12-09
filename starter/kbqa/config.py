@@ -47,8 +47,9 @@ class Settings:
 
     @property
     def index_path(self) -> Path:
-        # 索引缓存跟着仓库走，clone 下来就能直接起服务，不用等建索引。
-        return PROJECT_DIR / ".cache" / "index.json"
+        # 索引是生成物，跟清洗表一起放在 var/ 里；重建命令负责生成它。
+        # 放进仓库只会带来一个风险：知识库换了、缓存还是旧的。
+        return self.var_dir / "index.json"
 
     @property
     def live(self) -> bool:
