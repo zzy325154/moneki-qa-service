@@ -19,6 +19,10 @@ _CANON_HINTS = ("数据库写法", "标准写法", "canonical")
 _ALIAS_HINTS = ("别名", "叫法", "alias")
 
 
+def _is_cjk(char: str) -> bool:
+    return "㐀" <= char <= "䶿" or "一" <= char <= "鿿" or "豈" <= char <= "﫿"
+
+
 @dataclass
 class AliasTable:
     canonical_of: dict[str, str] = field(default_factory=dict)
@@ -58,7 +62,7 @@ class AliasTable:
         """文本里出现了哪些（别名或数据库写法所指的）对象，按出现位置排序。
 
         既认整词（“牛肉poke”），也认“说了一半”的写法：
-        “三文鱼那次断供”里的“三文鱼”覆盖了“三文鱼poke”的大部分词，
+        “三文鱼那次断供”里的“三文鱼”覆盖了“三文鱼poke”的中文部分，
         算作提到了同一个对象，这样才可能检索到只写 Salmon 的英文邮件。
         """
         from .tokenizer import tokenize
@@ -71,6 +75,11 @@ class AliasTable:
                 continue
             position = lowered.find(alias)
             if position < 0:
+                # 中文别名只说了前半截：汉字部分整体出现也算提到。
+                cjk = "".join(char for char in alias if _is_cjk(char))
+                if len(cjk) >= 2 and cjk in lowered:
+                    found.append((lowered.find(cjk), canonical))
+                    continue
                 alias_tokens = set(tokenize(alias))
                 if not alias_tokens:
                     continue
