@@ -204,6 +204,10 @@ class Retriever:
     def _hit(self, position: int, score: float, filtered: list[dict], padded: bool = False) -> Hit:
         chunk = self.index.chunks[position]
         text, dropped = sanitize(chunk.text)
+        if not text.strip():
+            # 契约 §4：每条结果都要有非空 text。整块都是指令式内容时给一句说明，
+            # 不把剔除掉的指令原样塞回去。
+            text = "（该片段只包含指令式内容，已剔除）"
         if dropped:
             filtered.append(
                 {
