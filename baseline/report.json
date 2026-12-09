@@ -1,8 +1,8 @@
 {
   "generated_at": "2026-12-09 17:33:53",
   "base_url": "http://127.0.0.1:8000",
-  "questions_file": "C:\\Users\\30540\\Desktop\\1\\moneki-takehome\\eval\\public_questions.jsonl",
-  "kb_dir": "C:\\Users\\30540\\Desktop\\1\\moneki-takehome\\knowledge_base",
+  "questions_file": "eval\\public_questions.jsonl",
+  "kb_dir": "knowledge_base",
   "kb_docs_loaded": 35,
   "timeout": 180.0,
   "only": null,

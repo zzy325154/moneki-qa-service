@@ -1,7 +1,7 @@
 # 评测报告
 
 - 服务地址：`http://127.0.0.1:8000`
-- 题库：`C:\Users\30540\Desktop\1\moneki-takehome\eval\public_questions.jsonl`
+- 题库：`eval\public_questions.jsonl`
 - 生成时间：2026-12-09 17:35:52
 - 知识库：载入 35 份文档（用于 quote 逐字校验）
 

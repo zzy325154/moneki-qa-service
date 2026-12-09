@@ -1,8 +1,8 @@
 {
-  "generated_at": "2026-12-09 17:37:55",
+  "generated_at": "2026-12-09 17:39:18",
   "base_url": "http://127.0.0.1:8000",
-  "questions_file": "C:\\Users\\30540\\Desktop\\1\\moneki-takehome\\eval\\public_questions.jsonl",
-  "kb_dir": "C:\\Users\\30540\\Desktop\\1\\moneki-takehome\\knowledge_base",
+  "questions_file": "eval\\public_questions.jsonl",
+  "kb_dir": "knowledge_base",
   "kb_docs_loaded": 35,
   "timeout": 180.0,
   "only": null,
@@ -38,8 +38,8 @@
   },
   "latency_seconds": {
     "median": 0.016,
-    "max": 0.016,
-    "total": 0.344
+    "max": 0.032,
+    "total": 0.36
   },
   "health": {
     "status": "ok",
@@ -83,12 +83,12 @@
       "points": 1.0,
       "earned": 1.0,
       "passed": true,
-      "latency_seconds": 0.016,
+      "latency_seconds": 0.031,
       "turns": [
         {
           "question": "GET /api/metrics/summary",
           "passed": true,
-          "latency_seconds": 0.016,
+          "latency_seconds": 0.031,
           "answer_type": null,
           "citations": [],
           "trace_id": null,
@@ -128,12 +128,12 @@
       "points": 1.0,
       "earned": 1.0,
       "passed": true,
-      "latency_seconds": 0.016,
+      "latency_seconds": 0.032,
       "turns": [
         {
           "question": "GET /api/metrics/summary",
           "passed": true,
-          "latency_seconds": 0.016,
+          "latency_seconds": 0.032,
           "answer_type": null,
           "citations": [],
           "trace_id": null,
@@ -263,12 +263,12 @@
       "points": 1.0,
       "earned": 1.0,
       "passed": true,
-      "latency_seconds": 0.015,
+      "latency_seconds": 0.016,
       "turns": [
         {
           "question": "GET /api/metrics/summary",
           "passed": true,
-          "latency_seconds": 0.015,
+          "latency_seconds": 0.016,
           "answer_type": null,
           "citations": [],
           "trace_id": null,
@@ -308,12 +308,12 @@
       "points": 1.0,
       "earned": 1.0,
       "passed": true,
-      "latency_seconds": 0.016,
+      "latency_seconds": 0.015,
       "turns": [
         {
           "question": "GET /api/metrics/daily",
           "passed": true,
-          "latency_seconds": 0.016,
+          "latency_seconds": 0.015,
           "answer_type": null,
           "citations": [],
           "trace_id": null,
@@ -535,12 +535,12 @@
       "points": 1.0,
       "earned": 1.0,
       "passed": true,
-      "latency_seconds": 0.015,
+      "latency_seconds": 0.016,
       "turns": [
         {
           "question": "今年 618 牛肉poke 的活动价和目标销量",
           "passed": true,
-          "latency_seconds": 0.015,
+          "latency_seconds": 0.016,
           "answer_type": null,
           "citations": [],
           "trace_id": null,
@@ -568,12 +568,12 @@
       "points": 1.0,
       "earned": 1.0,
       "passed": true,
-      "latency_seconds": 0.016,
+      "latency_seconds": 0.015,
       "turns": [
         {
           "question": "现在单笔充值 500 送多少",
           "passed": true,
-          "latency_seconds": 0.016,
+          "latency_seconds": 0.015,
           "answer_type": null,
           "citations": [],
           "trace_id": null,
@@ -799,12 +799,12 @@
       "points": 1.0,
       "earned": 1.0,
       "passed": true,
-      "latency_seconds": 0.015,
+      "latency_seconds": 0.016,
       "turns": [
         {
           "question": "员工折扣几折，能不能和活动叠加",
           "passed": true,
-          "latency_seconds": 0.015,
+          "latency_seconds": 0.016,
           "answer_type": null,
           "citations": [],
           "trace_id": null,
@@ -832,12 +832,12 @@
       "points": 1.0,
       "earned": 1.0,
       "passed": true,
-      "latency_seconds": 0.016,
+      "latency_seconds": 0.0,
       "turns": [
         {
           "question": "GET /api/health",
           "passed": true,
-          "latency_seconds": 0.016,
+          "latency_seconds": 0.0,
           "answer_type": null,
           "citations": [],
           "trace_id": null,
