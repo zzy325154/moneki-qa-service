@@ -1,10 +1,13 @@
 # Moneki.ai 实操任务：经营看板 + 问答服务
 
 一家 5 门店连锁餐饮品牌的内部服务：一条线查 POS 销售数据，一条线查公司知识库。
-本仓库是在前同事留下的 `starter/` 上修好的版本，第一轮公开评测 **22 / 22（100%）**。
+本仓库是在前同事留下的 `starter/` 上修好的版本，第一轮公开评测 **22 / 22（100%）**；
+第二轮按反馈补了 0 元明细、文件头 doc_id、历史版本检索三类问题，公开评测仍是 22 / 22。
 
-- 调试过程与根因分析见 [DEBUG_LOG.md](DEBUG_LOG.md)
-- 评测报告在 [reports/](reports/)：`baseline/` 是修复前（7 / 22），`final-round1/` 是修复后
+- 调试过程与根因分析见 [DEBUG_LOG.md](DEBUG_LOG.md)（第二轮问题记在第 10–12 节）
+- 学习记录见 [LEARNING.md](LEARNING.md)
+- 评测报告在 [reports/](reports/)：`baseline/` 是修复前（7 / 22），`final-round1/` 是第一轮修复后，
+  `round2/` 是第二轮改动后的回归
 
 ## 目录
 
@@ -81,15 +84,15 @@ python3 eval/run_eval.py --base-url http://127.0.0.1:8000 \
 
 | 文件 | 改动 |
 |---|---|
-| `kbqa/cleaning.py` | 去重键从 `order_id` 改为七个规范化字段（保留合法多行订单） |
+| `kbqa/cleaning.py` | 去重键从 `order_id` 改为七个规范化字段（保留合法多行订单）；0 元明细不算销售行/退款行 |
 | `kbqa/tools.py` | 净营业额含退款、退款金额如实统计、订单数去重、销量扣退款、客单价按有效订单数 |
-| `kbqa/loader.py` | 加载 `.txt` / `.html`（此前只认 Markdown） |
+| `kbqa/loader.py` | 加载 `.txt` / `.html`；`doc_id` 以文件名编号为准，不采信文件头 |
 | `kbqa/index.py` | 每篇文档的全部片段都进索引；缓存键跟随知识库内容 |
 | `kbqa/tokenizer.py` | 中文按汉字二元组 + 单字分词，英文/数字按整词 |
 | `kbqa/aliases.py` | 中文别名支持“只说一半”（三文鱼 → 三文鱼poke） |
+| `kbqa/retriever.py` | 按问句里的时间判断“当时有效”的版本；过滤后不足 `top_k` 时垫满；空 text 兜底 |
 | `kbqa/service.py` | `kb_docs` 改为实际索引文档数 |
-| `kbqa/retriever.py` | 净化后为空的片段给占位文本，保证 `text` 非空 |
-| `tests/` | 新增清洗、指标、加载/索引、分词/检索、健康检查回归测试；修正 conftest 的全局替换 |
+| `tests/` | 新增清洗、指标、加载/索引、分词/检索、健康检查、版本检索回归测试；修正 conftest 的全局替换 |
 
 ## 测试
 
@@ -98,8 +101,8 @@ cd starter
 make test        # 或 .venv/bin/python -m pytest tests -q
 ```
 
-37 个测试，全部通过。测试不依赖仓库里的真实数据：知识库加载、检索、
-清洗与指标都用临时目录里的合成数据验证，换一套数据照样能跑。
+44 个测试，全部通过。测试不依赖仓库里的真实数据：知识库加载、检索、
+清洗与指标、版本生效区间都用临时目录里的合成数据验证，换一套数据照样能跑。
 
 ## 假设与决定
 

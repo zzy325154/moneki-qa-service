@@ -108,6 +108,44 @@
 | 修复 | commit `892c20a`（空文本给占位说明）与 `d6239e4`（conftest 改为 `monkeypatch.setattr`，按测试恢复）。 |
 | 回归测试 | `tests/test_tokenizer.py::test_instruction_only_chunk_still_has_text` |
 
+## 10. 0 元明细被当成了销售行
+
+| 项 | 内容 |
+|---|---|
+| 现象 | 第二轮反馈第 1 条：`amount` 为 `0.00` / `¥0.00` / `0` 的明细被计入 `valid_sales_rows`、订单数和销量；只有这类明细的日期在按天指标里被算成“有订单”，客单价返回 0。 |
+| 构造用例 | 造一份 5 行的 `pos.db`：`10.00`、`0.00`、`¥0.00`、`0`、`-5.00`。修复前跑 `/api/health` 得到 `valid_sales_rows: 5`；`2026-06-02`（只有 0 元明细）的 `orders` 是 1、`aov` 是 0.0。单测里用 `tests/test_metrics.py::test_zero_amount_rows_ignored_in_metrics` 固化。 |
+| 假设 | ① 契约要的是“销售行 + 退款行”，0 元两类都不算；② 清洗阶段没有把 0 元剔除；③ 指标 SQL 又把 0 元算进 `COUNT(DISTINCT order_id)`。 |
+| 验证 | 对照 KB-001 §4：只定义 `amount > 0` 为销售行、`amount < 0` 为退款行，0 元不在任何一类；契约 §1 的 `valid_sales_rows` 写的是“销售行 + 退款行”。查清洗表能看到 `amount_cents = 0` 的行被保留，`is_refund = 0`，所以订单/销量/按天指标全都跟着算错。 |
+| 根因 | `starter/kbqa/cleaning.py::clean_rows`（修复前）只剔除“金额为空/解析失败”，没有处理 `cents == 0`。 |
+| 修复 | commit `460c7db`：解析完金额后 `cents == 0` 直接剔除，并在 `zero_amount` 台账里单独计数；指标与按天接口查清洗表，自动跟着对。 |
+| 回归测试 | `tests/test_cleaning.py::test_zero_amount_rows_are_neither_sales_nor_refunds`（修复前 `kept` 为 3 条）、`tests/test_metrics.py::test_zero_amount_rows_ignored_in_metrics`（修复前 `valid_sales_rows` 4≠1、0 元日期 `orders` 1≠0）、`tests/test_health.py::test_health_counts_documents_not_files`（修复前 4≠3）。 |
+| 换材料验证 | 用上面构造的数据集起服务：`valid_sales_rows` 2（销售 1 + 退款 1），0 元日期 `orders: 0`、`aov: null`，退款日期 `net_revenue: -5.0`、`orders: 0`、`aov: null`。 |
+
+## 11. doc_id 采信了文件头，而不是文件名
+
+| 项 | 内容 |
+|---|---|
+| 现象 | 第二轮反馈第 2 条：一份文件名是 `KB-074_…`、YAML 头写着 `doc_id: KB-047` 的通知，检索返回 `KB-047`。 |
+| 构造用例 | 在临时知识库里放两份文件：`KB-074_供货调整通知.md`（头里写 `doc_id: KB-047`）与真实的 `KB-047_旧通知.md`。修复前 `load_document` 把前者的 doc_id 读成 KB-047，于是被当成“doc_id 重复”跳过一份；检索命中的结果 `doc_id` 也是 `KB-047`。 |
+| 假设 | ① 契约为准的应该是文件名编号；② 代码优先读了 front matter；③ 重复 doc_id 处理又把两份并成一份。 |
+| 验证 | 契约开头写明“`doc_id` 指知识库文件名开头的编号，与文件格式无关”；`loader.py` 的取值顺序是 `meta.get("doc_id") or 文件名`，顺序反了。 |
+| 根因 | `starter/kbqa/loader.py::load_document`（修复前）：优先 YAML 头。 |
+| 修复 | commit `7f0f652`：文件名能匹配 `^KB-\d+` 就一律以文件名为准，只有文件名没有编号时才退回文件头。 |
+| 回归测试 | `tests/test_loader_index.py::test_doc_id_comes_from_filename_not_front_matter`（修复前返回 `['KB-047']`）。构造数据起服务后，`/api/retrieve` 返回 `doc_id: KB-074`。 |
+
+## 12. 问“当时的规定”时按今天过滤版本
+
+| 项 | 内容 |
+|---|---|
+| 现象 | 第二轮反馈第 3 条：问“2026 年 5 月……退款期限”时 top-5 里没有 KB-012；“2026 年 6 月……充 500 送多少”没有 KB-010；如果 KB-013 已经被新版取代，“今年 7 月……退款”拿不到 KB-013。 |
+| 构造用例 | `tests/test_versioning.py` 里造了一组最小知识库：退款 v1（2025-10-01 生效，被 2026-06-15 的 v2 取代）、退款 v2、会员储值 v1（2026-01-01，被 2026-07-01 的 v2 取代）、会员储值 v2，再加 6 份无关通知当干扰项；另造“KB-013 被 2026-08-01 的 v3 取代”的版本，验证问 7 月能取回 KB-013。 |
+| 假设 | ① `wants_historical` 没认出“2026 年 5 月的时候”；② `parse_time` 没被 `/api/retrieve` 用上；③ 过滤只看“今天”，已废止文档被永久排除。 |
+| 验证 | 在真实知识库上强制按今天检索（相当于修复前的路径）：<br>5 月问题返回 `['KB-013','KB-001','KB-029','KB-060','KB-050']`，KB-012 根本不在候选里；<br>6 月问题返回 `['KB-050','KB-029','KB-052','KB-011','KB-027']`，KB-010 不在候选里；<br>“今年 7 月”在构造的“v2 已被 8 月新版取代”数据里返回 `['KB-014','KB-901',…]`，拿到的是 7 月还不存在的新版。 |
+| 根因 | `starter/kbqa/retriever.py::search`（修复前）：`/api/retrieve` 不经过规划器，`as_of` 永远是系统的今天；`_eligible` 只按这个时点判“已废止/尚未生效”。KB-012、KB-010 在“今天”都已废止，被直接排除。 |
+| 修复 | commit `bab99c8`：`search` 在调用方没给 `as_of` 时用 `parse_time(query, today)` 解析问句里的时间，过去区间按“区间内是否曾经生效”过滤（区间开始前已废止的排除、区间结束后才生效的排除，横跨区间的新旧两版都保留）；问未来的时间仍按今天判断。同一 commit 还修了元数据过滤后条数不足 `top_k` 的问题：用被过滤片段垫满并标 `padded`，问答链路不使用。 |
+| 回归测试 | `tests/test_versioning.py` 的 4 条：`test_may_refund_policy_is_v1`、`test_june_membership_policy_is_v1`、`test_superseded_version_still_found_for_its_own_period`、`test_top_k_counts_filtered_chunks`，修复前全部红（例如第三条实际返回 `['KB-014','KB-901','KB-902','KB-903','KB-904']`）。真实知识库上三条例子现在分别是：KB-012 第 1、KB-010 第 4、KB-013 第 2。 |
+| 顺带发现 | 构造小知识库时暴露了“元数据过滤后只返回 1 条（top_k=2）”，契约 §4 只按索引片段总数允许少给，因此一并修了。 |
+
 ---
 
 ## 修复顺序与分数
@@ -118,6 +156,7 @@
 | 修清洗 + 指标 + 加载 + 索引 + 健康检查 | 16 / 22 | 指标、健康检查全绿；检索仍靠凑数蒙对 |
 | 修分词 | 21 / 22 | 只剩 R04 |
 | 修别名 | 22 / 22 | `reports/final-round1/report.md` |
+| 第二轮（0 元明细 / doc_id / 历史版本 / 垫满 top_k） | 22 / 22 | 公开题库不变；三类问题先用构造用例变红再修绿，见第 10–12 节 |
 
 “问题会互相遮挡”这点在本次确实发生了：只修清洗，指标仍然错（口径也没对）；
 只修分词，kb_docs/chunks 仍不对；每修一处都要重新跑一遍评测确认下一步。
@@ -140,6 +179,11 @@ AI 给过的**错误或过度自信的判断**，以及怎么发现的：
    才定位到“中文别名只说一半”的阈值问题。
 4. **AI 一开始想在代码里加“退款关键词”特判来救 R04**。这违反“不要写死答案/
    文档内容”的硬性要求，被我否掉，改成通用的别名机制。
+5. **第二轮收到“0 元明细”反馈时，AI 的第一反应是“当前数据里没有 0 元行，
+   不用改”**。这正是第一轮留下的盲区：拿手里这份数据当全集。后来按反馈
+   自己构造了 5 行数据（含 `0.00`/`¥0.00`/`0`）才复现出来。同理，AI 起初
+   认为“时间过滤只看今天没问题”，直到用“2026 年 5 月”构造用例，发现
+   KB-012 根本不在候选里。
 
 每一条 AI 的判断都用可复现的实验核对过：改之前先让测试变红（贴了失败信息），
 改之后跑全套 37 个测试 + 公开评测，分数前进一格才提交。
