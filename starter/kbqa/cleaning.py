@@ -26,6 +26,9 @@ REMOVAL_REASONS = (
     "4_store_not_in_stores",
     "5_product_not_in_products",
     "6_duplicate_row",
+    # KB-001 §4 只定义了 amount>0 的销售行与 amount<0 的退款行，
+    # 0 元明细两类都不属于，不能进明细数，也不参与任何指标。
+    "zero_amount",
 )
 
 
@@ -124,6 +127,9 @@ def clean_rows(
             report.removed["2_empty_amount"] += 1
             if status == "bad":
                 report.note_unparseable_amount += 1
+            continue
+        if cents == 0:
+            report.removed["zero_amount"] += 1
             continue
         qty = parse_qty(row["qty"])
         if qty is None or qty <= 0:

@@ -54,6 +54,18 @@ def test_same_order_same_product_different_qty_is_kept():
     assert len(kept) == 2
 
 
+def test_zero_amount_rows_are_neither_sales_nor_refunds():
+    """KB-001 §4 只定义了 amount>0 的销售行与 amount<0 的退款行。"""
+    rows = [
+        row(amount="0.00"),
+        row(order_id="ORD2", amount="¥0.00"),
+        row(order_id="ORD3", amount="0"),
+    ]
+    kept, report = clean_rows(rows, STORES, PRODUCTS)
+    assert kept == []
+    assert report.removed.get("zero_amount") == 3
+
+
 def test_refund_row_has_negative_amount_but_positive_qty():
     kept, report = clean_rows([row(amount="-10.00", qty="2")], STORES, PRODUCTS)
     assert len(kept) == 1

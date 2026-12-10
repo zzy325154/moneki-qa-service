@@ -101,6 +101,36 @@ def test_summary_empty_range_is_zero_not_error(tools):
     assert data["aov"] is None
 
 
+def test_zero_amount_rows_ignored_in_metrics(tmp_path):
+    """0 元明细不是销售行也不是退款行，不能计入订单、销量或健康检查。"""
+    source = tmp_path / "pos.db"
+    make_source(source, [
+        ("ORD1", "2026-06-01", "S01", "P01", "1", "10.00", "微信"),
+        ("ORD2", "2026-06-01", "S01", "P01", "1", "0.00", "微信"),
+        ("ORD3", "2026-06-02", "S01", "P01", "1", "¥0.00", "微信"),
+        ("ORD4", "2026-06-02", "S01", "P01", "1", "0", "微信"),
+    ])
+    clean = tmp_path / "clean.db"
+    build_clean_db(source, clean)
+    tools = DataTools(clean)
+
+    assert tools.valid_sales_rows() == 1
+
+    first = tools.query_metrics("2026-06-01", "2026-06-01")
+    assert (first["net_revenue"], first["orders"], first["qty"], first["aov"]) == (10.0, 1, 1, 10.0)
+
+    only_zero = tools.query_metrics("2026-06-02", "2026-06-02")
+    assert only_zero["net_revenue"] == 0.0
+    assert only_zero["orders"] == 0
+    assert only_zero["qty"] == 0
+    assert only_zero["aov"] is None
+
+    days = {item["date"]: item for item in
+            tools.daily_metrics("2026-06-01", "2026-06-02")["days"]}
+    assert days["2026-06-02"]["orders"] == 0
+    assert days["2026-06-02"]["aov"] is None
+
+
 def test_daily_has_every_day_and_refund_day(tools):
     data = tools.daily_metrics("2026-06-01", "2026-06-04")
     days = {item["date"]: item for item in data["days"]}
