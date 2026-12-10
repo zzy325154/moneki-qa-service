@@ -237,7 +237,8 @@ def load_document(path: Path) -> Optional[Document]:
         meta = {"title": html_title.split("-")[0].strip() or html_title}
 
     match = _DOC_ID.match(path.name)
-    doc_id = str(meta.get("doc_id") or (match.group(1) if match else "")).strip()
+    # 契约 §0：doc_id 指文件名开头的编号。文件头写错了也以文件名为准。
+    doc_id = str((match.group(1) if match else "") or meta.get("doc_id") or "").strip()
     if not doc_id:
         return None
 

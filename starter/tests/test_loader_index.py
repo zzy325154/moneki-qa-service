@@ -43,6 +43,16 @@ def test_loads_md_txt_and_html(tmp_path):
     assert by_id["KB-103"].fmt == "html"
 
 
+def test_doc_id_comes_from_filename_not_front_matter(tmp_path):
+    """契约：doc_id 指知识库文件名开头的编号，文件头写错了也以文件名为准。"""
+    path = tmp_path / "KB-074_通知.md"
+    path.write_text(
+        "---\ndoc_id: KB-047\ntitle: 通知\n---\n\n正文内容。\n", encoding="utf-8"
+    )
+    documents, _ = load_knowledge_base(tmp_path)
+    assert [document.doc_id for document in documents] == ["KB-074"]
+
+
 def test_every_chunk_is_indexed(tmp_path):
     """一篇文档的多个片段必须全部进索引，而不是每篇只留最后一块。"""
     root = make_kb(tmp_path)
