@@ -10,6 +10,7 @@ from typing import Optional
 from .entities import wants_historical
 from .index import BM25Index, load_index
 from .sanitize import sanitize
+from .timeparse import parse_time
 from .tokenizer import content_tokens, tokenize
 
 ALIAS_WEIGHT = 0.6
@@ -104,12 +105,21 @@ class Retriever:
     # -- 元数据过滤 -------------------------------------------------------------
 
     def _eligible(
-        self, doc_id: str, as_of: date, store_id: Optional[str], historical: bool = False
+        self,
+        doc_id: str,
+        as_of: date,
+        store_id: Optional[str],
+        historical: bool = False,
+        window: Optional[tuple[str, str]] = None,
     ) -> Optional[str]:
         """返回排除原因；返回 None 表示这篇文档可以进入打分。
 
         问的就是“以前那一版”时（`historical`），不再按生效时间过滤：
         否则已废止的文档永远取不回来，而它恰恰是答案。
+
+        问的是某段过去的时间（`window`，例如“2026 年 5 月”）时，按
+        “这段区间里是否曾经生效”判断：区间开始前就废止的排除，
+        区间结束后才生效的也排除；横跨区间的新旧两版都保留，交给排序。
         """
         meta = self.index.docs_meta.get(doc_id, {})
         if store_id and meta.get("stores_explicit") and store_id not in (meta.get("stores") or []):
@@ -117,9 +127,16 @@ class Retriever:
         if historical:
             return None
         ends = self._effective_to.get(doc_id)
+        starts = meta.get("effective_from")
+        if window:
+            begin, finish = window
+            if ends and ends <= begin:
+                return "该版本自 %s 起已被 %s 取代" % (ends, meta.get("superseded_by"))
+            if starts and starts > finish and doc_id in self._in_chain:
+                return "该版本自 %s 起才生效，晚于问题所指的 %s" % (starts, finish)
+            return None
         if ends and as_of.isoformat() >= ends:
             return "该版本自 %s 起已被 %s 取代" % (ends, meta.get("superseded_by"))
-        starts = meta.get("effective_from")
         if starts and starts > as_of.isoformat() and doc_id in self._in_chain:
             return "该版本自 %s 起才生效，晚于问题所指的 %s" % (starts, as_of.isoformat())
         return None
@@ -241,7 +258,19 @@ class Retriever:
         numeric: bool = False,
         historical: Optional[bool] = None,
     ) -> SearchResult:
+        if as_of is None:
+            # `/api/retrieve` 没有规划器：问句里写了“2026 年 5 月”“今年 7 月”
+            # 这种时间，就在检索层自己解析，按那个时点判断各版本是否生效。
+            spec = parse_time(query, self.today)
+            if spec.explicit:
+                as_of = spec.as_of
+                if window is None:
+                    window = spec.window
+                if year is None:
+                    year = spec.year
         as_of = as_of or self.today
+        # 只有过去的区间才按“当时有效”过滤；问未来的时间仍按今天判。
+        past_window = window if window and window[1] < self.today.isoformat() else None
         if historical is None:
             # `/api/retrieve` 没有规划器，问句里的“旧口径/以前”只能在这里认。
             historical = wants_historical(query)
@@ -249,7 +278,7 @@ class Retriever:
         filtered: list[dict] = []
         excluded: set[str] = set()
         for doc_id in self.index.docs_meta:
-            reason = self._eligible(doc_id, as_of, store_id, historical)
+            reason = self._eligible(doc_id, as_of, store_id, historical, past_window)
             if reason:
                 excluded.add(doc_id)
                 filtered.append({"doc_id": doc_id, "reason": reason})
@@ -314,6 +343,23 @@ class Retriever:
                     break
                 taken.add(position)
                 hits.append(self._hit(position, score, filtered, padded=True))
+            # 元数据过滤（比如已废止的版本）也可能让可用片段少于 top_k。
+            # 契约 §4 只按“索引片段总数”允许少给，所以这里用被过滤的片段垫满，
+            # 同样标成 padded，问答链路不会拿它们作答。
+            if len(hits) < top_k:
+                ordered: list[int] = []
+                rest: list[int] = []
+                seen_docs: set[str] = set()
+                for position, chunk in enumerate(self.index.chunks):
+                    if chunk.doc_id not in excluded or position in taken:
+                        continue
+                    (rest if chunk.doc_id in seen_docs else ordered).append(position)
+                    seen_docs.add(chunk.doc_id)
+                for position in ordered + rest:
+                    if len(hits) >= top_k:
+                        break
+                    taken.add(position)
+                    hits.append(self._hit(position, 0.0, filtered, padded=True))
             # 契约 §4 还要求“按相关性从高到低”：补齐之后整体再排一次。
             # 每篇文档只占一格是挑片段的规则，不是排序的规则。
             hits.sort(key=lambda hit: -hit.score)
